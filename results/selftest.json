@@ -1,0 +1,81 @@
+{
+  "at": "2026-12-25T18:29:36.983Z",
+  "healthy": {
+    "runs": 20,
+    "falseAlarms": 0
+  },
+  "bugs": [
+    {
+      "id": "missing-index",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "n-plus-one",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "pool-leak",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "memory-leak",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "null-crash",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "wrong-discount",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "payment-hang",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "retry-storm",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "stale-cache",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "oversell",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "double-payment",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "bad-config",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    }
+  ]
+}
