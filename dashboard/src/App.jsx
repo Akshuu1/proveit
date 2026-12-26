@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { bugs } from '../../bugs/index.js';
 import selftest from '../../results/selftest.json';
+import ranking from '../../results/ranking.json';
 import Crowd from './Crowd.jsx';
 import Log from './Log.jsx';
 import Polygraph from './Polygraph.jsx';
@@ -10,15 +11,17 @@ import { empty, emptyCrowd, next, nextCrowd } from './story.js';
 const steps = [['Break', ['breaking', 'broken']], ['Notice', ['detecting']], ['Fix', ['fixing']], ['Prove', ['proving']], ['Ship', ['shipped', 'rolling-back']]];
 const areas = [...new Set(bugs.map((b) => b.area))];
 const load = (name) => fetch(`./replays/${name}.json`).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); });
+// Real AI recordings first; the scripted ones cover bugs no AI has tried.
+const recording = (bug) => (ranking.recorded.includes(bug) ? `ai/${bug}` : bug);
 const reducer = (s, a) => (a.reset ? a.reset : (a.batch ?? [a]).reduce(next, s));
 
 export default function App() {
   const [story, tell] = useReducer(reducer, empty);
   const [crowd, setCrowd] = useState(emptyCrowd);
   const [mode, setMode] = useState('loading'); // live | replay
-  const [info, setInfo] = useState({ agents: [], scores: [] });
+  const [info, setInfo] = useState({ agents: [], scores: ranking.scores });
   const [agent, setAgent] = useState('');
-  const [pick, setPick] = useState('oversell');
+  const [pick, setPick] = useState('null-crash');
   const [playing, setPlaying] = useState(null);
   const [error, setError] = useState('');
   const socket = useRef(null), timer = useRef(null), wanted = useRef(0);
@@ -48,11 +51,11 @@ export default function App() {
   useEffect(() => {
     let off = false;
     load('crowd').then((ev) => !off && setCrowd(ev.reduce(nextCrowd, emptyCrowd))).catch(() => {});
-    play('oversell', true);
+    play(recording('null-crash'), true);
     const replayOnly = () => !off && setMode('replay');
     fetch('./api/info').then((r) => (r.ok ? r.json() : Promise.reject())).then((data) => {
       if (off) return;
-      setInfo(data); setAgent(data.agents[0].id);
+      setInfo({ ...data, scores: data.scores.length ? data.scores : ranking.scores }); setAgent(data.agents[0].id);
       const ws = new WebSocket(new URL('./live', location.href).href.replace(/^http/, 'ws'));
       socket.current = ws;
       ws.onmessage = (m) => {
@@ -72,12 +75,12 @@ export default function App() {
   const live = mode === 'live';
   const busy = Boolean(playing) || crowd.busy || (live && !['healthy', 'starting'].includes(story.app)) || mode === 'loading';
   const send = (msg) => socket.current.send(JSON.stringify({ ...msg, agent }));
-  const run = (bug) => { setPick(bug); live ? send({ do: 'break', bug }) : play(bug); };
+  const run = (bug) => { setPick(bug); live ? send({ do: 'break', bug }) : play(recording(bug)); };
   const chaos = () => (live ? send({ do: 'chaos' }) : play('chaos'));
   const random = () => run(bugs[Math.floor(Math.random() * bugs.length)].id);
 
   const names = story.bugs.map((id) => bugs.find((b) => b.id === id)?.title);
-  const who = story.run && (story.run.scripted ? 'scripted agent, no AI' : `${story.run.agent} ${story.run.model}`);
+  const who = story.run && (story.run.scripted ? 'scripted agent, no AI' : `${story.run.agent} ${story.run.model ?? ''}`);
   const stepNow = steps.findIndex(([, s]) => s.includes(story.app));
   const checks = Object.values(story.checks);
   const caught = selftest.bugs.filter((b) => b.noticed).length, refused = selftest.bugs.filter((b) => b.fakeRejected).length;
@@ -102,7 +105,7 @@ export default function App() {
             <select id="agent" value={agent} onChange={(e) => setAgent(e.target.value)} disabled={busy}>
               {info.agents.map((a) => <option key={a.id} value={a.id}>{a.label}{a.model ? `: ${a.model}` : ''}</option>)}
             </select></label>}
-          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
+          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : ranking.recorded.length ? 'Replay: real recorded runs of an AI model. Only Chaos uses a scripted agent.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
         </div>
         <Shop story={story} />
       </div>
@@ -119,12 +122,12 @@ export default function App() {
       <h2 className="pickhead">Or choose what breaks</h2>
       <div className="picker">{areas.map((a) => <div key={a}><h3>{a}</h3>{bugs.filter((b) => b.area === a).map((b) =>
         <button key={b.id} className={story.bugs.includes(b.id) ? 'on' : ''} aria-pressed={pick === b.id} disabled={busy} onClick={() => run(b.id)}>{b.title}</button>)}</div>)}
-        {!live && <div><h3>Bad ending</h3><button disabled={busy} onClick={() => play('rollback')}>Agent never gets it</button></div>}
+        {!live && <div><h3>Bad ending</h3><button disabled={busy} onClick={() => play(ranking.recorded.includes('retry-storm') ? 'ai/retry-storm' : 'rollback')}>Agent never gets it</button></div>}
       </div>
     </div></section>
 
     <section className="white" id="run"><div className="wrap">
-      <h2>{story.end ? (story.end.outcome === 'fixed' ? `Fixed for real in ${story.end.seconds}s, after ${story.end.caps} false ${story.end.caps === 1 ? 'claim' : 'claims'}` : story.end.outcome === 'error' ? 'The agent could not finish, so the shop was restored' : `${story.end.caps} false claims, so the shop was rolled back`) : 'Happening now'}</h2>
+      <h2>{story.end ? (story.end.outcome === 'fixed' ? `Fixed for real in ${story.end.seconds}s, after ${story.end.caps} false ${story.end.caps === 1 ? 'claim' : 'claims'}` : story.end.outcome === 'error' ? 'The agent could not finish, so the shop was restored' : `${story.end.caps || 'No'} ${story.end.caps ? `false ${story.end.caps === 1 ? 'claim' : 'claims'}` : 'fix found'}, so the shop was rolled back`) : 'Happening now'}</h2>
       <div className="rungrid">
         <Log log={story.log} />
         <div className="checks"><h3>12 checks, no AI involved</h3>
@@ -146,6 +149,7 @@ export default function App() {
         <p><b>{selftest.healthy.falseAlarms}</b>false alarms in {selftest.healthy.runs} healthy runs</p>
       </div>
       <h3>AI ranking</h3>
+      {info.scores.some((s) => s.runs < 30) && <p className="lead">Early numbers: only a few runs per bug, so treat them as a first look. Time depends on the computer.</p>}
       {info.scores.length ? <div className="ranks">{info.scores.map((s) => <div key={s.agent + s.model}>
         <p><b>{s.model}</b><span>{s.fixed} of {s.runs} bugs fixed, about {s.seconds}s each</span></p>
         <div className="track"><i style={{ width: `${s.claims ? (s.caps / s.claims) * 100 : 0}%` }} /></div>

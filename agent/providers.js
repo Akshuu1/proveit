@@ -10,7 +10,7 @@ const headers = (p) => ({ 'content-type': 'application/json', ...(p.key && { aut
 
 export const ready = () => Object.entries(providers)
   .filter(([, p]) => process.env[p.model] && (!p.key || process.env[p.key]))
-  .map(([id, p]) => ({ id, label: p.label, model: process.env[p.model], scripted: false }));
+  .map(([id, p]) => ({ id, label: p.label, model: process.env[p.model].split(',')[0].trim(), scripted: false }));
 
 export async function listModels(id) {
   const p = providers[id];
@@ -21,27 +21,68 @@ export async function listModels(id) {
 }
 export const providerIds = Object.keys(providers);
 
-export async function chat(id, { messages, tools, signal, onWait = () => {} }) {
-  const p = providers[id];
-  for (let attempt = 0; ; attempt++) {
-    let res, problem;
-    try {
-      res = await fetch(`${p.url}/chat/completions`, {
-        method: 'POST', headers: headers(p),
-        signal: AbortSignal.any([AbortSignal.timeout(180_000), ...(signal ? [signal] : [])]),
-        body: JSON.stringify({ model: process.env[p.model], messages, tools, tool_choice: 'auto' }),
-      });
-    } catch (err) { if (signal?.aborted) throw err; problem = err.message; }
-    if (res?.ok) {
-      const data = await res.json();
-      if (!data.choices?.[0]?.message) throw new Error(`${p.label} sent an empty answer`);
-      return { message: data.choices[0].message, tokens: data.usage?.total_tokens ?? 0 };
+// The backup system. A "chain" is a list of models, best first. When one is busy, broken or
+// too slow, the next one takes over straight away, and the busy one rests until it is ready again.
+const resting = new Map(); // "provider model" -> time when it may be tried again
+
+export function chainFor(id) {
+  const ids = id === 'auto' ? ready().map((a) => a.id) : [id];
+  return ids.flatMap((provider) => (process.env[providers[provider].model] ?? '').split(',').map((m) => m.trim()).filter(Boolean)
+    .map((model) => ({ provider, model, name: `${provider} ${model}` })));
+}
+
+// Some companies attach private notes to a message. Another model must not get them.
+const plain = ({ role, content, tool_calls }) => ({ role, content: content ?? '', ...(tool_calls && {
+  tool_calls: tool_calls.map(({ id, type, function: f }) => ({ id, type, function: { name: f.name, arguments: f.arguments } })) }) });
+
+async function ask({ provider, model, name }, { messages, tools, signal }) {
+  const p = providers[provider];
+  const limit = Number(process.env.LLM_TIMEOUT_SECONDS) || (provider === 'ollama' ? 300 : 45);
+  let res;
+  try {
+    res = await fetch(`${p.url}/chat/completions`, {
+      method: 'POST', headers: headers(p),
+      signal: AbortSignal.any([AbortSignal.timeout(limit * 1000), ...(signal ? [signal] : [])]),
+      body: JSON.stringify({ model, tools, tool_choice: 'auto',
+        max_tokens: provider === 'ollama' ? 900 : 8000, // small local models sometimes ramble without end
+        messages: messages.map(({ by, ...m }) => (m.role === 'assistant' && by !== name ? plain(m) : m)) }),
+    });
+    if (res.ok) {
+      const data = await res.json(), message = data.choices?.[0]?.message;
+      if (message) return { message: { ...message, by: name }, tokens: data.usage?.total_tokens ?? 0, model: name };
+      return { problem: 'sent an empty answer', restSeconds: 10 };
     }
-    if (res) problem = `${res.status} ${(await res.text()).slice(0, 200)}`;
-    const temporary = !res || res.status === 429 || res.status >= 500;
-    if (!temporary || attempt >= 3) throw new Error(`${p.label} is not available: ${problem}`);
-    const wait = Math.min(60, Number(res?.headers.get('retry-after')) || 4 * 2 ** attempt);
-    onWait(`${p.label} asked us to slow down. Trying again in ${Math.round(wait)}s.`);
-    await sleep(wait * 1000);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return { problem: err.name === 'TimeoutError' ? `took longer than ${limit}s` : 'could not be reached', restSeconds: 60 };
+  }
+  const text = (await res.text()).slice(0, 2000);
+  const wait = Number(res.headers.get('retry-after')) || Number(text.match(/retry(?:Delay"?:| in) *"?([\d.]+)/i)?.[1]);
+  if (res.status === 429) return { problem: 'reached its limit', restSeconds: Math.min(wait || 30, 3600) };
+  if (res.status >= 500) return { problem: 'is overloaded', restSeconds: wait || 15 };
+  const why = text.match(/"message": *"([^"]{0,140})/)?.[1] ?? '';
+  return { problem: `refused (${res.status}) ${why}`.trim(), restSeconds: 3600 }; // wrong key or model: waiting will not help
+}
+
+export async function chat(id, request) {
+  const chain = chainFor(id), { onWait = () => {}, signal } = request;
+  if (!chain.length) throw new Error(`no model is set for ${id}`);
+  const problems = new Map();
+  for (let waits = 0; ; waits++) {
+    for (const step of chain) {
+      if ((resting.get(step.name) ?? 0) > Date.now()) continue;
+      const answer = await ask(step, request);
+      if (answer.message) return answer;
+      resting.set(step.name, Date.now() + answer.restSeconds * 1000);
+      problems.set(step.name, answer.problem);
+      const backup = chain.find((c) => (resting.get(c.name) ?? 0) <= Date.now());
+      if (backup) onWait(`${step.model} ${answer.problem}. Switching to ${backup.model}.`);
+    }
+    // Everyone is resting. Wait for the first one only if that is soon.
+    const soonest = Math.min(...chain.map((c) => resting.get(c.name) ?? 0)) - Date.now();
+    if (waits >= 3 || soonest > 65_000) throw new Error('no AI model is available: ' + chain.map((c) => `${c.model} ${problems.get(c.name) ?? 'is resting'}`).join('; '));
+    if (soonest > 1500) onWait(`Every model is busy. Trying again in ${Math.ceil(soonest / 1000)}s.`);
+    await sleep(Math.max(0, soonest) + 50);
+    signal?.throwIfAborted();
   }
 }

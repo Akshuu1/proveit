@@ -11,11 +11,12 @@ Something is wrong in production. Find the root cause in src/ and fix it.
 - Do not remove features, checks or error handling to make a symptom disappear.
 - You cannot run the shop. After you call finish, an independent verifier starts your version and tests it.`;
 
-export function llmAgent(provider, model) {
+export function llmAgent(provider) {
   const messages = [{ role: 'system', content: instructions }];
+  const used = new Set();
   let tokens = 0;
   return {
-    provider, model, scripted: false, get tokens() { return tokens; },
+    provider, scripted: false, get model() { return [...used].join(' + ') || null; }, get tokens() { return tokens; },
     async attempt({ box, symptom, logs, feedback, emit, signal }) {
       messages.push({ role: 'user', content: feedback
         ? `Your fix was rejected and rolled back, so the files are as you first found them.\n${feedback}\nTry again.`
@@ -23,12 +24,12 @@ export function llmAgent(provider, model) {
       let edited = false;
       for (let step = 0; step < MAX_STEPS && tokens < MAX_TOKENS; step++) {
         const answer = await chat(provider, { messages, tools: toolList, signal, onWait: (t) => emit('note', { text: t }) });
-        tokens += answer.tokens;
+        tokens += answer.tokens; used.add(answer.model);
         const { message } = answer;
-        messages.push(message); // sent back untouched, some models attach data they need later
+        messages.push(message); // kept whole, some models attach data they need later
         const calls = message.tool_calls ?? [];
         if (!calls.length) {
-          messages.push({ role: 'user', content: 'Please continue with the tools. Call finish when the fix is saved.' });
+          messages.push({ role: 'user', content: 'Do not explain. Reply with one tool call: edit_file to save the fix, or finish when it is saved.' });
           continue;
         }
         let claim = null;
@@ -36,7 +37,10 @@ export function llmAgent(provider, model) {
           const name = call.function.name;
           let args = {}, result;
           try {
-            args = JSON.parse(call.function.arguments || '{}') ?? {};
+            try { args = JSON.parse(call.function.arguments || '{}') ?? {}; } catch {
+              call.function.arguments = '{}'; // half a call must not stay in the history: model servers refuse to read it
+              throw new Error('your call was cut off because it was too long. Send a smaller edit');
+            }
             if (name === 'finish') {
               if (!edited) throw new Error('you have not changed any file yet');
               claim = { rootCause: String(args.root_cause ?? ''), fix: String(args.fix ?? '') };

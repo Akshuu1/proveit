@@ -15,6 +15,7 @@
     "selftest": "node bench/selftest.js",
     "bench": "node --env-file-if-exists=.env bench/bench.js",
     "record": "node bench/record.js",
+    "publish-scores": "node bench/publish.js",
     "models": "node --env-file-if-exists=.env bench/models.js"
   },
   "dependencies": {

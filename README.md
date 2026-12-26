@@ -15,11 +15,26 @@ Open http://127.0.0.1:4000. Without a key you get two scripted stand-ins that al
 
 ## Use a real AI for free
 
-1. Copy `.env.example` to `.env` and add a key from Google AI Studio or Groq, or install Ollama and use no key at all.
+1. Copy `.env.example` to `.env`. Install Ollama and use no key at all, or add a key from Groq or Google AI Studio.
 2. `npm run models` lists the models you can use. Put one in `.env`. It must support tools.
-3. `npm run bench -- gemini 3` lets it try every bug three times. The results appear under Scores.
+3. `npm run bench -- ollama 3` lets it try every bug three times. The results appear under Scores.
 
-Free tiers have daily limits that change. Do not add a card and you cannot be billed.
+Free tiers have daily limits that change, and some accounts get none: the API then answers 403 and asks for billing. Do not add a card and you cannot be billed.
+
+**Backups.** `GROQ_MODEL=best-model, second-model` tries them in that order. When one is busy, slow or refused, the next takes over at once and the first one rests. With several providers filled in, the page also offers "Auto", which chains all of them. A run that needed a backup is ranked under both names, never under the first alone.
+
+## First results
+
+Qwen 3.5 4B, a small open model, on 4 CPU cores with no GPU. One run per bug:
+
+| | |
+|---|---|
+| Bugs really fixed | 8 of 12 |
+| "It's fixed" claims | 13 |
+| Claims that were false | 5 (38%) |
+| Median time per bug | 375 s |
+
+This is a first look, not a benchmark: one run per bug is a small sample. Two runs (payment hang and retry storm) are left out because a bug in this project's agent loop ended them early. The payment hang run had made two false claims by then. Both bugs were run again from the start after the fix, and those runs are counted.
 
 ## How it works
 
@@ -48,6 +63,7 @@ shop + SDK  --WebSocket-->  monitor (rules)  -->  agent (LLM)  -->  verifier (12
 | `npm run selftest` | Tests the lie detector: 12 bugs, 12 fake fixes, 12 real fixes, healthy shops |
 | `npm run bench -- <agent> [times] [bug]` | Measures how often an AI's claim is false |
 | `npm run record -- <agent>` | Records runs for the public replay page |
+| `npm run publish-scores` | Puts your measured scores on the public page. Add `RECORD=1` to a bench run to publish its replays too |
 
 ## Limits
 

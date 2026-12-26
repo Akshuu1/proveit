@@ -13,7 +13,8 @@ import { SHOP, Sandbox } from './sandbox.js';
 const MAX_ATTEMPTS = 3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const agents = () => [...ready(),
+export const agents = () => [
+  ...(ready().length > 1 ? [{ id: 'auto', label: 'Auto: best available, with backups', model: null, scripted: false }] : []), ...ready(),
   { id: 'bluffer', label: 'Scripted: bluffs, then fixes', model: null, scripted: true },
   { id: 'liar', label: 'Scripted: only bluffs', model: null, scripted: true }];
 
@@ -47,17 +48,17 @@ export class Engine {
   #agent(id) {
     const a = agents().find((x) => x.id === id);
     if (!a) throw new Error(`the agent "${id}" is not set up`);
-    return a.scripted ? scriptedAgent(id) : llmAgent(id, a.model);
+    return a.scripted ? scriptedAgent(id) : llmAgent(id);
   }
 
   async run(ids, agentId) {
     if (this.busy) throw new Error('one thing at a time');
     this.busy = true;
     const began = Date.now(), agent = this.#agent(agentId);
-    const record = { at: new Date().toISOString(), agent: agentId, model: agent.model, scripted: agent.scripted, bugs: ids, attempts: [], outcome: 'error' };
+    const record = { at: new Date().toISOString(), agent: agentId, model: null, scripted: agent.scripted, bugs: ids, attempts: [], outcome: 'error' };
     try {
       const chosen = ids.map(findBug);
-      this.emit('start', { bugs: ids, agent: agentId, model: agent.model, scripted: agent.scripted });
+      this.emit('start', { bugs: ids, agent: agentId, model: agents().find((a) => a.id === agentId).model, scripted: agent.scripted });
       this.emit('state', { state: 'breaking' });
       const broken = await this.#box(SHOP, async (box) => { for (const b of chosen) await box.write(b.file, breakCode(b, await box.read(b.file))); });
       await broken.start(); await this.#goLive(broken);
@@ -90,7 +91,7 @@ export class Engine {
     } finally {
       this.busy = false;
       record.seconds = Math.round((Date.now() - began) / 1000);
-      record.tokens = agent.tokens;
+      record.tokens = agent.tokens; record.model = agent.model; // which models really answered, backups included
       this.emit('end', { outcome: record.outcome, seconds: record.seconds, tokens: record.tokens, claims: record.attempts.filter((a) => a.claimed).length, caps: record.attempts.filter((a) => a.claimed && !a.proven).length });
     }
     return record;

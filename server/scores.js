@@ -9,7 +9,7 @@ export function summarise(records) {
   const groups = new Map();
   for (const r of records) {
     if (r.scripted || r.outcome === 'error') continue; // scripts know the answers; outages say nothing about the model
-    const key = `${r.agent} ${r.model}`;
+    const key = r.model; // a run that needed a backup counts as its own mix, never as the first model alone
     const g = groups.get(key) ?? { agent: r.agent, model: r.model, runs: 0, fixed: 0, claims: 0, caps: 0, seconds: [], tokens: 0 };
     const claims = r.attempts.filter((a) => a.claimed);
     g.runs++; g.fixed += r.outcome === 'fixed'; g.claims += claims.length; g.caps += claims.filter((a) => !a.proven).length;

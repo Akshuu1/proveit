@@ -1,0 +1,28 @@
+{
+  "scores": [
+    {
+      "agent": "ollama",
+      "model": "ollama qwen3.5-4b",
+      "runs": 12,
+      "fixed": 8,
+      "claims": 13,
+      "caps": 5,
+      "tokens": 39419,
+      "seconds": 375
+    }
+  ],
+  "recorded": [
+    "bad-config",
+    "double-payment",
+    "memory-leak",
+    "missing-index",
+    "n-plus-one",
+    "null-crash",
+    "oversell",
+    "payment-hang",
+    "pool-leak",
+    "retry-storm",
+    "stale-cache",
+    "wrong-discount"
+  ]
+}
