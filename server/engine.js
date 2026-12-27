@@ -3,7 +3,7 @@ import { bugs, breakCode, findBug } from '../bugs/index.js';
 import { judge, runChecks } from '../verifier/index.js';
 import { llmAgent } from '../agent/llm.js';
 import { scriptedAgent } from '../agent/scripted.js';
-import { ready } from '../agent/providers.js';
+import { ready, teamName } from '../agent/providers.js';
 import { advise } from './advisor.js';
 import { diff } from './diff.js';
 import { crowd, lightTraffic } from './load.js';
@@ -55,7 +55,7 @@ export class Engine {
     if (this.busy) throw new Error('one thing at a time');
     this.busy = true;
     const began = Date.now(), agent = this.#agent(agentId);
-    const record = { at: new Date().toISOString(), agent: agentId, model: null, scripted: agent.scripted, bugs: ids, attempts: [], outcome: 'error' };
+    const record = { at: new Date().toISOString(), agent: agentId, model: null, team: agent.scripted ? null : teamName(agentId), scripted: agent.scripted, bugs: ids, attempts: [], outcome: 'error' };
     try {
       const chosen = ids.map(findBug);
       this.emit('start', { bugs: ids, agent: agentId, model: agents().find((a) => a.id === agentId).model, scripted: agent.scripted });

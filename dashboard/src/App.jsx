@@ -105,7 +105,7 @@ export default function App() {
             <select id="agent" value={agent} onChange={(e) => setAgent(e.target.value)} disabled={busy}>
               {info.agents.map((a) => <option key={a.id} value={a.id}>{a.label}{a.model ? `: ${a.model}` : ''}</option>)}
             </select></label>}
-          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : ranking.recorded.length ? 'Replay: real recorded runs of an AI model. Only Chaos uses a scripted agent.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
+          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : ranking.recorded.length ? 'Replay: real recorded runs of Qwen 3.5 4B, a small AI model. Only Chaos uses a scripted agent.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
         </div>
         <Shop story={story} />
       </div>

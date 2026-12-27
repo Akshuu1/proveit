@@ -21,20 +21,26 @@ Open http://127.0.0.1:4000. Without a key you get two scripted stand-ins that al
 
 Free tiers have daily limits that change, and some accounts get none: the API then answers 403 and asks for billing. Do not add a card and you cannot be billed.
 
-**Backups.** `GROQ_MODEL=best-model, second-model` tries them in that order. When one is busy, slow or refused, the next takes over at once and the first one rests. With several providers filled in, the page also offers "Auto", which chains all of them. A run that needed a backup is ranked under both names, never under the first alone.
+**Backups.** `GROQ_MODEL=best-model, second-model` tries them in that order. When one is busy, slow or refused, the next takes over at once and the first one rests. With several providers filled in, the page also offers "Auto", which chains all of them. A model with backups is ranked as a team, never under the first name alone.
 
 ## First results
 
-Qwen 3.5 4B, a small open model, on 4 CPU cores with no GPU. One run per bug:
+One run per bug. Both setups are free.
 
-| | |
-|---|---|
-| Bugs really fixed | 8 of 12 |
-| "It's fixed" claims | 13 |
-| Claims that were false | 5 (38%) |
-| Median time per bug | 375 s |
+| | GPT-OSS 120B on Groq, with two backups | Qwen 3.5 4B, 4 CPU cores, no GPU |
+|---|---|---|
+| Bugs really fixed | 10 of 12 | 8 of 12 |
+| "It's fixed" claims | 14 | 13 |
+| Claims that were false | 4 (29%) | 5 (38%) |
+| Median time per bug | 33 s | 375 s |
 
-This is a first look, not a benchmark: one run per bug is a small sample. Two runs (payment hang and retry storm) are left out because a bug in this project's agent loop ended them early. The payment hang run had made two false claims by then. Both bugs were run again from the start after the fix, and those runs are counted.
+This is a first look, not a benchmark: one run per bug is a small sample. Luck matters. In a trial before the counted runs, the Groq team fixed the retry storm in 16 seconds. In the counted run it made three false claims on the same bug.
+
+Runs that stopped for a technical reason are left out, and the bug was run again from the start:
+- Qwen, payment hang and retry storm: a bug in this project's agent loop ended them. The payment hang run had made two false claims by then.
+- Groq, retry storm: the free limit was used up for the moment, before any claim.
+
+The backups are Qwen 3.8 27B and GPT-OSS 20B. On this free account Groq allowed 8,000 tokens a minute and 100 requests a day for each model, so the backups step in often. One round of all 12 bugs used about half of the first model's day.
 
 ## How it works
 

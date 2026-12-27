@@ -54,3 +54,11 @@ test('a tool call that was cut off is explained and does not poison the history'
   assert.match(seen[0].error, /cut off/);
   assert.equal(asked[1].messages.find((m) => m.tool_calls).tool_calls[0].function.arguments, '{}');
 });
+test('a long conversation loses its oldest results first and keeps the newest', async () => {
+  const { fit } = await import('../agent/providers.js');
+  const tool = (id) => ({ role: 'tool', tool_call_id: id, content: id.repeat(1000) });
+  const all = [{ role: 'system', content: 's' }, tool('a'), tool('b'), tool('c'), tool('d')];
+  const cut = fit(all, 3500);
+  assert.match(cut[1].content, /removed/); assert.deepEqual(cut.slice(2), all.slice(2));
+  assert.equal(fit(all)[1], all[1]);
+});
