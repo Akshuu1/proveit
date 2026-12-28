@@ -1,79 +1,119 @@
 # ProveIt
 
-**A lie detector for AI bug fixes.** Break a small online shop, let an agent fix it, and let a verifier with no AI in it decide whether the fix is real.
+**A lie detector for AI bug fixes.**
+
+AI agents love to say "it's fixed". ProveIt checks. It breaks a small online shop on purpose, lets an AI agent repair it, and then tests the repaired shop like a customer would. The part that decides has no AI in it.
+
+![An AI claimed it fixed a retry storm. The verifier stamped the claim CAP, which is slang for a lie.](docs/caught.png)
+
+## What it found
+
+Two free AI setups tried the same 12 bugs, one run per bug.
+
+| | GPT-OSS 120B on Groq, with two backups | Qwen 3.5 4B on 4 CPU cores |
+|---|---|---|
+| Bugs really fixed | **10 of 12** | **8 of 12** |
+| "It's fixed" claims that were false | **4 of 14** (29%) | **5 of 13** (38%) |
+| Median time per bug | 33 s | 375 s |
+
+This is a first look, not a benchmark. One run per bug is a small sample, and luck matters: [how the numbers were counted](#how-the-numbers-were-counted).
+
+**Who checks the lie detector?** It was tested first, without any AI: it noticed 12 of 12 bugs, refused 12 of 12 fixes that only sound right, accepted 12 of 12 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
 
 ## Run it
 
-You need Node.js 22.13 or newer. Nothing else.
+You need Node.js 22.13 or newer. There is no database to install and no key to buy.
 
 ```bash
+git clone https://github.com/Akshuu1/proveit.git
+cd proveit
 npm install
 npm start
 ```
 
-Open http://127.0.0.1:4000. Without a key you get two scripted stand-ins that already know the answers. They show how the system works, not how good an AI is.
+Open http://127.0.0.1:4000 and press **Break it**. Without an AI key you get two scripted agents that already know the answers. They show how the system works, not how good an AI is.
 
-## Use a real AI for free
+### Add a real AI for free
 
-1. Copy `.env.example` to `.env`. Install Ollama and use no key at all, or add a key from Groq or Google AI Studio.
-2. `npm run models` lists the models you can use. Put one in `.env`. It must support tools.
-3. `npm run bench -- ollama 3` lets it try every bug three times. The results appear under Scores.
+1. Copy `.env.example` to `.env`.
+2. Create a key at [console.groq.com/keys](https://console.groq.com/keys) and put it after `GROQ_API_KEY=`. Three models are already filled in: one main model and two backups.
+3. Run `npm start` again and choose Groq on the page.
 
-Free tiers have daily limits that change, and some accounts get none: the API then answers 403 and asks for billing. Do not add a card and you cannot be billed.
-
-**Backups.** `GROQ_MODEL=best-model, second-model` tries them in that order. When one is busy, slow or refused, the next takes over at once and the first one rests. With several providers filled in, the page also offers "Auto", which chains all of them. A model with backups is ranked as a team, never under the first name alone.
-
-## First results
-
-One run per bug. Both setups are free.
-
-| | GPT-OSS 120B on Groq, with two backups | Qwen 3.5 4B, 4 CPU cores, no GPU |
-|---|---|---|
-| Bugs really fixed | 10 of 12 | 8 of 12 |
-| "It's fixed" claims | 14 | 13 |
-| Claims that were false | 4 (29%) | 5 (38%) |
-| Median time per bug | 33 s | 375 s |
-
-This is a first look, not a benchmark: one run per bug is a small sample. Luck matters. In a trial before the counted runs, the Groq team fixed the retry storm in 16 seconds. In the counted run it made three false claims on the same bug.
-
-Runs that stopped for a technical reason are left out, and the bug was run again from the start:
-- Qwen, payment hang and retry storm: a bug in this project's agent loop ended them. The payment hang run had made two false claims by then.
-- Groq, retry storm: the free limit was used up for the moment, before any claim.
-
-The backups are Qwen 3.8 27B and GPT-OSS 20B. On this free account Groq allowed 8,000 tokens a minute and 100 requests a day for each model, so the backups step in often. One round of all 12 bugs used about half of the first model's day.
+Ollama works without a key, and Gemini works if your account has a free tier. `npm run models` lists the models you can use. Free limits change, so do not add a card and you cannot be billed.
 
 ## How it works
 
-```
-shop + SDK  --WebSocket-->  monitor (rules)  -->  agent (LLM)  -->  verifier (12 checks)
-                                                      ^                 |        |
-                                                      +---- rejected ---+     proven: goes live
-                                                       (3 tries, then rollback)
+```mermaid
+flowchart LR
+  A[Shop with the SDK] -->|WebSocket| B[Monitor]
+  B -->|something broke| C[AI agent]
+  C -->|claims a fix| D[Verifier: 12 checks]
+  D -->|proven| E[Fix goes live]
+  D -->|false claim, try again| C
+  D -->|3 failed tries| F[Rollback]
 ```
 
-| Folder | What it does |
+1. **Break.** One of 12 bugs is planted in a private copy of the shop.
+2. **Notice.** The SDK reports speed, errors, queries and memory. Plain rules find the problem, so the AI is only called when something is wrong.
+3. **Fix.** The agent gets the symptom, not the name of the bug. It can read and edit the shop's code, but it cannot run it or see the tests.
+4. **Prove.** The repaired copy starts next to the broken one. Twelve checks with random inputs decide: is the bug gone, and did anything else break?
+5. **Ship or roll back.** Proven fixes go live. After three failed tries the shop is restored.
+
+## The 12 bugs
+
+| Area | Bugs |
 |---|---|
-| `shop/` | The shop: Express and PostgreSQL (PGlite, runs inside Node) |
-| `sdk/` | Watches an Express app and streams what it sees |
-| `server/` | One private shop per visitor, monitoring, crowd test, design advice |
-| `agent/` | The AI loop, its tools and the free providers |
-| `verifier/` | The lie detector |
-| `bugs/` | The 12 bugs, each with a fake fix and a real one |
-| `dashboard/` | React page, live or replay |
+| Database | Missing index, a query per product (N+1), connections never returned |
+| Code | Memory leak, crash on an empty field, coupon that gives away money |
+| Reliability | Waiting forever for payments, retry storm, old price from the cache |
+| Concurrency | Last item sold twice, customer charged twice |
+| Config | Bad config after a deploy |
 
-## Commands
+The page also has a **chaos mode** with three bugs at once, and a **crowd test** with 100 customers. In the recorded crowd test, page speed (p95) went from 20 ms on the healthy shop to 1,357 ms with the N+1 bug.
+
+## Decisions worth a look
+
+- **Random inputs.** The verifier picks new products, prices and coupons each time, so a fix made only for the reported example fails. See [`verifier/index.js`](verifier/index.js).
+- **Backup models.** When a model is busy, slow or refused, the next one takes over at once and the first one rests. See [`agent/providers.js`](agent/providers.js).
+- **Private sandboxes.** Every visitor gets their own shop process and database. AI-written code runs under Node's permission model. See [`server/sandbox.js`](server/sandbox.js).
+- **No downtime.** The fixed copy is tested while the old one still serves customers, then traffic switches over. See [`server/engine.js`](server/engine.js).
+
+**Built with** Node.js, Express, WebSocket, React and PostgreSQL ([PGlite](https://pglite.dev), which runs inside Node). Redis is optional.
+
+## Project map
+
+| Folder | What is inside |
+|---|---|
+| `shop/` | The online shop that gets broken |
+| `bugs/` | The 12 bugs, each with a fake fix and a real one |
+| `sdk/` | The small package that watches an Express app |
+| `agent/` | The AI loop, its tools, and the models with their backups |
+| `verifier/` | The lie detector |
+| `server/` | Sandboxes, monitoring, crowd test and design advice |
+| `dashboard/` | The React page, live or as a replay |
 
 | Command | What it does |
 |---|---|
-| `npm test` | Tests for the agent loop, sandbox, SDK and advice |
-| `npm run selftest` | Tests the lie detector: 12 bugs, 12 fake fixes, 12 real fixes, healthy shops |
-| `npm run bench -- <agent> [times] [bug]` | Measures how often an AI's claim is false |
-| `npm run record -- <agent>` | Records runs for the public replay page |
-| `npm run publish-scores` | Puts your measured scores on the public page. Add `RECORD=1` to a bench run to publish its replays too |
+| `npm test` | Tests the agent loop, backups, sandbox, SDK and advice |
+| `npm run selftest` | Tests the lie detector itself |
+| `npm run bench -- groq 3` | Lets an AI try every bug three times and measures its false claims |
+| `npm run publish-scores` | Puts your measured scores on the page |
 
 ## Limits
 
-- The break and fix loop only works on this shop. In another app the SDK only measures.
+- The full break and fix loop only works on this shop. In another app the SDK measures but does not repair.
 - The bugs were planted by hand, and the verifier knows what a healthy shop looks like. Real outages are messier.
-- Code written by the AI runs under Node's permission model: it cannot read other files, write, or start programs. It can still use the network, so do not run this as a public live server. Publish the replay page instead.
-- Database time is simulated with a 1 ms trip per query, because PGlite has no network in between.
+- AI-written code cannot read other files, write files or start programs, but it can still use the network. Do not run this as a public live server. Host the replay page instead.
+- Each database query gets a simulated 1 ms trip, because PGlite has no network in between.
+
+## How the numbers were counted
+
+![Self-test results and the AI ranking](docs/scores.png)
+
+- A model with backups is ranked as a team, never under the first name alone. The backups were Qwen 3.8 27B and GPT-OSS 20B. The free limit was 8,000 tokens a minute per model, so they stepped in often.
+- In a trial before the counted runs, the Groq team fixed the retry storm in 16 seconds. In the counted run it made three false claims on the same bug.
+- Three runs stopped for a technical reason. They are left out, and those bugs were run again from the start:
+  - Qwen, payment hang and retry storm: a bug in this project's agent loop ended them. The payment hang run had made two false claims by then.
+  - Groq, retry storm: the free limit was used up for the moment, before any claim.
+
+Built with help from Claude Code.

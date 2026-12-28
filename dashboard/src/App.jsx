@@ -13,6 +13,8 @@ const areas = [...new Set(bugs.map((b) => b.area))];
 const load = (name) => fetch(`./replays/${name}.json`).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); });
 // Real AI recordings first; the scripted ones cover bugs no AI has tried.
 const recording = (bug) => (ranking.recorded.includes(bug) ? `ai/${bug}` : bug);
+// Real AI runs last minutes. A replay is sped up to about half a minute, but stops at the moments worth reading.
+const pauses = { incident: 1200, diff: 900, claim: 1500, verdict: 1800, tool: 200 };
 const reducer = (s, a) => (a.reset ? a.reset : (a.batch ?? [a]).reduce(next, s));
 
 export default function App() {
@@ -35,13 +37,15 @@ export default function App() {
       const from = events.findIndex((e) => e.type === 'start');
       tell({ reset: { ...empty, app: 'healthy' } });
       if (jump) { setPlaying(null); return tell({ batch: events.slice(from) }); }
+      const speed = Math.max(1.5, (events.at(-1).t - events[from].t) / 20_000);
       let i = from; setPlaying({ events, at: () => i });
       const step = () => {
         const now = events[i].t, batch = [];
         while (i < events.length && events[i].t <= now) batch.push(events[i++]);
         tell({ batch });
         if (i >= events.length) return setPlaying(null);
-        timer.current = setTimeout(step, Math.min(1600, (events[i].t - now) / 1.5));
+        const pause = Math.max(...batch.map((e) => pauses[e.type] ?? 0));
+        timer.current = setTimeout(step, Math.max(pause, Math.min(1600, (events[i].t - now) / speed)));
       };
       step();
     } catch { setError('That recording could not be loaded. Reload the page to try again.'); setPlaying(null); }
@@ -105,7 +109,7 @@ export default function App() {
             <select id="agent" value={agent} onChange={(e) => setAgent(e.target.value)} disabled={busy}>
               {info.agents.map((a) => <option key={a.id} value={a.id}>{a.label}{a.model ? `: ${a.model}` : ''}</option>)}
             </select></label>}
-          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : ranking.recorded.length ? 'Replay: real recorded runs of Qwen 3.5 4B, a small AI model. Only Chaos uses a scripted agent.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
+          <p className="mode">{error || (live ? 'Live: this is your own private copy of the shop.' : ranking.recorded.length ? 'Replay, sped up: real recorded runs of Qwen 3.5 4B, a small AI model. Only Chaos uses a scripted agent.' : 'Replay: real recorded runs, with a scripted agent in place of an AI.')}</p>
         </div>
         <Shop story={story} />
       </div>
