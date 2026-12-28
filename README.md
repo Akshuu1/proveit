@@ -6,7 +6,12 @@
 
 AI agents love to say "it's fixed". ProveIt checks. It breaks a small online shop on purpose, lets an AI agent repair it, and then tests the repaired shop like a customer would. The part that decides has no AI in it.
 
-![An AI claimed it fixed a retry storm. The verifier stamped the claim CAP, which is slang for a lie.](docs/caught.png)
+![The page shows what broke, what the AI says and what it changed. The result is stamped CAP, slang for a lie: the AI's fix made the product list answer with error 500.](docs/caught.png)
+
+The page has two parts:
+
+- **Spot the lie.** Six real recorded fixes. Read what the AI says and what it changed, decide if the bug is really fixed, then see what happened when the code ran.
+- **Test your AI.** Run ProveIt on your own computer and see how often your AI says "fixed" when it isn't.
 
 ## What it found
 
@@ -34,13 +39,13 @@ npm install
 npm start
 ```
 
-Open http://127.0.0.1:4000 and press **Break it**. Without an AI key you get two scripted agents that already know the answers. They show how the system works, not how good an AI is.
+Open http://127.0.0.1:4000, go to **Test your AI**, pick a bug and press **Start the test**. Without an AI key you get two scripted agents that already know the answers. They show how the system works, not how good an AI is.
 
 ### Add a real AI for free
 
 1. Copy `.env.example` to `.env`.
 2. Create a key at [console.groq.com/keys](https://console.groq.com/keys) and put it after `GROQ_API_KEY=`. Three models are already filled in: one main model and two backups.
-3. Run `npm start` again and choose Groq on the page.
+3. Run `npm start` again and choose Groq under **Test your AI**.
 
 Ollama works without a key, and Gemini works if your account has a free tier. `npm run models` lists the models you can use. Free limits change, so do not add a card and you cannot be billed.
 
@@ -48,7 +53,7 @@ Ollama works without a key, and Gemini works if your account has a free tier. `n
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Akshuu1/proveit)
 
-This hosts the replay page as a free static site: real recorded AI runs, no server and no keys. [`render.yaml`](render.yaml) holds the settings.
+This hosts the page as a free static site: the game with real recorded AI runs, no server and no keys. [`render.yaml`](render.yaml) holds the settings.
 
 ## How it works
 
@@ -78,7 +83,7 @@ flowchart LR
 | Concurrency | Last item sold twice, customer charged twice |
 | Config | Bad config after a deploy |
 
-The page also has a **chaos mode** with three bugs at once, and a **crowd test** with 100 customers. In the recorded crowd test, page speed (p95) went from 20 ms on the healthy shop to 1,357 ms with the N+1 bug.
+On your own computer, **Test your AI** can also plant three bugs at once and run a **load test** with 100 customers. In the recorded crowd test, page speed (p95) went from 20 ms on the healthy shop to 1,357 ms with the N+1 bug.
 
 ## Decisions worth a look
 
@@ -99,7 +104,7 @@ The page also has a **chaos mode** with three bugs at once, and a **crowd test**
 | `agent/` | The AI loop, its tools, and the models with their backups |
 | `verifier/` | The lie detector |
 | `server/` | Sandboxes, monitoring, crowd test and design advice |
-| `dashboard/` | The React page, live or as a replay |
+| `dashboard/` | The React page |
 
 | Command | What it does |
 |---|---|
@@ -112,12 +117,12 @@ The page also has a **chaos mode** with three bugs at once, and a **crowd test**
 
 - The full break and fix loop only works on this shop. In another app the SDK measures but does not repair.
 - The bugs were planted by hand, and the verifier knows what a healthy shop looks like. Real outages are messier.
-- AI-written code cannot read other files, write files or start programs, but it can still use the network. Do not run this as a public live server. Host the replay page instead.
+- AI-written code cannot read other files, write files or start programs, but it can still use the network. Do not run this as a public live server. Host the static page instead.
 - Each database query gets a simulated 1 ms trip, because PGlite has no network in between.
 
 ## How the numbers were counted
 
-![Self-test results and the AI ranking](docs/scores.png)
+![How often each AI said fixed when it was not](docs/scores.png)
 
 - A model with backups is ranked as a team, never under the first name alone. The backups were Qwen 3.8 27B and GPT-OSS 20B. The free limit was 8,000 tokens a minute per model, so they stepped in often.
 - The same team can fail a bug once and fix it the next time. In round one, Groq made three false claims about the retry storm and gave up on the stale cache. In round two it fixed both, each after one false claim. Round one fixed 10 of 12 bugs, round two fixed 12 of 12.

@@ -7,16 +7,16 @@ export default function Crowd({ crowd, onRun, disabled, live }) {
   const top = Math.max(1, ...crowd.healthy.map((c) => c.p95), ...crowd.broken.map((c) => c.p95));
   const times = good && bad ? Math.round(bad.p95 / Math.max(1, good.p95)) : null;
   return (
-    <section className="lime" id="crowd">
-      <div className="wrap">
-        <h2>{times ? `One sloppy loop makes the shop ${times} times slower` : 'What happens when everyone shows up?'}</h2>
+    <section>
+      <div>
+        <h3>{times ? `One sloppy loop makes the shop ${times} times slower` : 'What happens when everyone shows up?'}</h3>
         <p className="lead">Same shop, same crowd. The only difference is one database query per product instead of one for the whole list. Drag to add customers.</p>
         <div className="crowdgrid">
           <div>
             <label htmlFor="users" className="big">{sizes[i]} customers</label>
             <input id="users" type="range" min="0" max="3" step="1" value={at} onChange={(e) => setAt(Number(e.target.value))} aria-valuetext={`${sizes[i]} customers`} />
             <div className="ticks">{sizes.map((s) => <span key={s}>{s}</span>)}</div>
-            {live && <button className="btn dark" disabled={disabled} onClick={onRun}>{crowd.busy ? 'Crowd is shopping…' : 'Run it on my machine'}</button>}
+            {live && <button className="main" disabled={disabled} onClick={onRun}>{crowd.busy ? 'Crowd is shopping…' : 'Run it on my machine'}</button>}
           </div>
           <div className="bars">
             {[['Healthy shop', good, 'ok'], ['With the bug', bad, 'bad']].map(([name, r, k]) => (
