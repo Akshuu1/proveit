@@ -1,0 +1,10 @@
+# Puts the replay page online as a free static site. It needs no keys and runs no server.
+services:
+  - type: web
+    name: proveit-lie-detector
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dashboard/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

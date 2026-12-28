@@ -3,12 +3,12 @@
     {
       "agent": "groq",
       "model": "groq openai/gpt-oss-120b (backups: qwen/qwen3.8-27b, openai/gpt-oss-20b)",
-      "runs": 12,
-      "fixed": 10,
-      "claims": 14,
-      "caps": 4,
-      "tokens": 21930,
-      "seconds": 33
+      "runs": 24,
+      "fixed": 22,
+      "claims": 30,
+      "caps": 8,
+      "tokens": 22335,
+      "seconds": 44
     },
     {
       "agent": "ollama",

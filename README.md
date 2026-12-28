@@ -10,15 +10,16 @@ AI agents love to say "it's fixed". ProveIt checks. It breaks a small online sho
 
 ## What it found
 
-Two free AI setups tried the same 12 bugs, one run per bug.
+Two free AI setups tried the same 12 bugs.
 
 | | GPT-OSS 120B on Groq, with two backups | Qwen 3.5 4B on 4 CPU cores |
 |---|---|---|
-| Bugs really fixed | **10 of 12** | **8 of 12** |
-| "It's fixed" claims that were false | **4 of 14** (29%) | **5 of 13** (38%) |
-| Median time per bug | 33 s | 375 s |
+| Runs per bug | 2 | 1 |
+| Bugs really fixed | **22 of 24** (92%) | **8 of 12** (67%) |
+| "It's fixed" claims that were false | **8 of 30** (27%) | **5 of 13** (38%) |
+| Median time per bug | 44 s | 375 s |
 
-This is a first look, not a benchmark. One run per bug is a small sample, and luck matters: [how the numbers were counted](#how-the-numbers-were-counted).
+So even the better setup was wrong about one in four times when it said "it's fixed". This is a first look, not a benchmark. The sample is small and luck matters. See [how the numbers were counted](#how-the-numbers-were-counted).
 
 **Who checks the lie detector?** It was tested first, without any AI: it noticed 12 of 12 bugs, refused 12 of 12 fixes that only sound right, accepted 12 of 12 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
 
@@ -42,6 +43,12 @@ Open http://127.0.0.1:4000 and press **Break it**. Without an AI key you get two
 3. Run `npm start` again and choose Groq on the page.
 
 Ollama works without a key, and Gemini works if your account has a free tier. `npm run models` lists the models you can use. Free limits change, so do not add a card and you cannot be billed.
+
+## Put the demo online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Akshuu1/proveit)
+
+This hosts the replay page as a free static site: real recorded AI runs, no server and no keys. [`render.yaml`](render.yaml) holds the settings.
 
 ## How it works
 
@@ -113,7 +120,8 @@ The page also has a **chaos mode** with three bugs at once, and a **crowd test**
 ![Self-test results and the AI ranking](docs/scores.png)
 
 - A model with backups is ranked as a team, never under the first name alone. The backups were Qwen 3.8 27B and GPT-OSS 20B. The free limit was 8,000 tokens a minute per model, so they stepped in often.
-- In a trial before the counted runs, the Groq team fixed the retry storm in 16 seconds. In the counted run it made three false claims on the same bug.
+- The same team can fail a bug once and fix it the next time. In round one, Groq made three false claims about the retry storm and gave up on the stale cache. In round two it fixed both, each after one false claim. Round one fixed 10 of 12 bugs, round two fixed 12 of 12.
+- Two extra Groq runs are not counted: a trial before round one and a check of the live page. Both ended with a real fix.
 - Three runs stopped for a technical reason. They are left out, and those bugs were run again from the start:
   - Qwen, payment hang and retry storm: a bug in this project's agent loop ended them. The payment hang run had made two false claims by then.
   - Groq, retry storm: the free limit was used up for the moment, before any claim.
