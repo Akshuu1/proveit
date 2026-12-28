@@ -2,11 +2,11 @@
 
 [![Tests](https://github.com/Akshuu1/proveit/actions/workflows/check.yml/badge.svg)](https://github.com/Akshuu1/proveit/actions/workflows/check.yml)
 
-**A lie detector for AI bug fixes.**
+**The debugger for AI bug fixes.**
 
 AI agents love to say "it's fixed". ProveIt checks. It breaks a small online shop on purpose, lets an AI agent repair it, and then tests the repaired shop like a customer would. The part that decides has no AI in it.
 
-![An AI claimed it fixed a retry storm. The verifier stamped the claim CAP, which is slang for a lie.](docs/caught.png)
+![The debugger, paused on a false claim: the AI edited catalog.js and said it cut 41 database queries to 2. The verifier ran the code and got an error 500.](docs/caught.png)
 
 ## What it found
 
@@ -21,7 +21,7 @@ Two free AI setups tried the same 12 bugs.
 
 So even the better setup was wrong about one in four times when it said "it's fixed". This is a first look, not a benchmark. The sample is small and luck matters. See [how the numbers were counted](#how-the-numbers-were-counted).
 
-**Who checks the lie detector?** It was tested first, without any AI: it noticed 12 of 12 bugs, refused 12 of 12 fixes that only sound right, accepted 12 of 12 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
+**Who checks the checker?** It was tested first, without any AI: it noticed 12 of 12 bugs, refused 12 of 12 fixes that only sound right, accepted 12 of 12 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
 
 ## Run it
 
@@ -97,14 +97,14 @@ The page also has a **chaos mode** with three bugs at once, and a **crowd test**
 | `bugs/` | The 12 bugs, each with a fake fix and a real one |
 | `sdk/` | The small package that watches an Express app |
 | `agent/` | The AI loop, its tools, and the models with their backups |
-| `verifier/` | The lie detector |
+| `verifier/` | The 12 checks that judge every claim |
 | `server/` | Sandboxes, monitoring, crowd test and design advice |
 | `dashboard/` | The React page, live or as a replay |
 
 | Command | What it does |
 |---|---|
 | `npm test` | Tests the agent loop, backups, sandbox, SDK and advice |
-| `npm run selftest` | Tests the lie detector itself |
+| `npm run selftest` | Tests the verifier itself |
 | `npm run bench -- groq 3` | Lets an AI try every bug three times and measures its false claims |
 | `npm run publish-scores` | Puts your measured scores on the page |
 
