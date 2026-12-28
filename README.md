@@ -1,5 +1,7 @@
 # ProveIt
 
+[![Tests](https://github.com/Akshuu1/proveit/actions/workflows/check.yml/badge.svg)](https://github.com/Akshuu1/proveit/actions/workflows/check.yml)
+
 **A lie detector for AI bug fixes.**
 
 AI agents love to say "it's fixed". ProveIt checks. It breaks a small online shop on purpose, lets an AI agent repair it, and then tests the repaired shop like a customer would. The part that decides has no AI in it.
