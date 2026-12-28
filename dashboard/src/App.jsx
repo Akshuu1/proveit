@@ -35,11 +35,12 @@ export default function App() {
         const e = JSON.parse(m.data);
         if (e.type === 'full') return setNote('All seats are taken. Close another ProveIt tab and reload.');
         if (e.type === 'scores') return setInfo((i) => ({ ...i, scores: e.scores }));
-        if (e.type === 'state' && e.state === 'healthy') setLive(true);
+        if (e.type === 'state' && e.state === 'healthy') { setLive(true); setNote(''); }
+        if (e.type === 'problem') { setNote(e.text); setCrowd((c) => ({ ...c, busy: false })); }
         if (e.type.startsWith('crowd') || e.type === 'advice') return setCrowd((c) => nextCrowd(c, e));
         tell(e);
       };
-      ws.onclose = () => !off && setLive(false);
+      ws.onclose = () => { if (off) return; setLive(false); setNote((n) => n || 'The connection to ProveIt closed. Reload the page to start again.'); };
     }).catch(() => {});
     return () => { off = true; socket.current?.close(); };
   }, []);
@@ -62,10 +63,10 @@ export default function App() {
 
         <section className="proof">
           <h2>{claims ? `AI said “it’s fixed” ${claims} times. ${lies} times it wasn’t.` : 'No AI has been tested yet'}</h2>
-          <p>ProveIt plants a bug in a small shop, lets an AI repair it, then runs the repaired shop and checks it 12 ways. No AI takes part in that decision.</p>
+          <p>ProveIt plants a bug in a small shop, lets an AI repair it, then runs the repaired shop and checks it 18 ways. No AI takes part in that decision.</p>
           <table><thead><tr><th scope="col">AI</th><th scope="col">False claims</th><th scope="col">Bugs fixed</th></tr></thead>
             <tbody>{info.scores.map((s) => <tr key={s.agent + s.model}><th scope="row">{modelName(s.model)}</th><td>{s.caps} of {s.claims}</td><td>{s.fixed} of {s.runs}</td></tr>)}</tbody></table>
-          <p className="fine">A first look, with one or two runs per bug. The rounds above are real recordings of the small AI.</p>
+          <p className="fine">A first look on the first 12 bugs, with one or two runs each. The rounds above are real recordings of the small AI.</p>
           <a className="main" href="#test">Test your own AI</a>
         </section>
       </main>}

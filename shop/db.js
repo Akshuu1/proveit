@@ -67,4 +67,5 @@ INSERT INTO products SELECT i, 1 + i % 8, (ARRAY[${names.map(q)}])[1 + (i - 1) %
   FROM generate_series(1, 40) i;
 -- Most reviews belong to older products that are no longer listed.
 INSERT INTO reviews SELECT i, 1 + i % 2000, 1 + i % 5, 'Review number ' || i FROM generate_series(1, 60000) i;
+INSERT INTO users (name, email) SELECT 'Customer ' || i, 'customer' || i || '@example.com' FROM generate_series(1, 50) i;
 ANALYZE;`;

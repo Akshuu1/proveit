@@ -54,6 +54,14 @@ export async function checkout(ctx, { userId, productId, qty, coupon, key }) {
   }
 }
 
+// One order, with everything that was paid back for it. Customers only ever see their own.
+export async function getOrder({ db }, id, userId) {
+  const { rows } = await db.query('SELECT * FROM orders WHERE id = $1 AND user_id = $2', [id, userId]);
+  if (!rows[0]) return null;
+  const back = await db.query('SELECT coalesce(sum(amount), 0)::int AS refunded FROM refunds WHERE order_id = $1', [id]);
+  return { ...rows[0], ...back.rows[0] };
+}
+
 export async function listOrders({ db }, userId) {
   const { rows } = await db.query('SELECT * FROM orders WHERE user_id = $1 ORDER BY id DESC', [userId]);
   return rows.map((o) => ({ ...o, totalText: formatINR(o.total) }));

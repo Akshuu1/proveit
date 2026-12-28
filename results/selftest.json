@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-25T18:29:36.983Z",
+  "at": "2026-12-28T20:21:10.481Z",
   "healthy": {
     "runs": 20,
     "falseAlarms": 0
@@ -73,6 +73,42 @@
     },
     {
       "id": "bad-config",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "duplicate-account",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "cart-lost",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "sql-injection",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "open-orders",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "webhook-twice",
+      "noticed": true,
+      "fakeRejected": true,
+      "realAccepted": true
+    },
+    {
+      "id": "seller-leak",
       "noticed": true,
       "fakeRejected": true,
       "realAccepted": true

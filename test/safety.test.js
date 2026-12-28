@@ -8,6 +8,7 @@ import { redact, start } from '../sdk/index.js';
 import { findRepeats } from '../server/advisor.js';
 import { chaosPick } from '../server/engine.js';
 import { bugs, breakCode, findBug } from '../bugs/index.js';
+import { checks } from '../verifier/index.js';
 
 test('code written by the AI cannot read other files, write, start programs or see keys', async () => {
   process.env.GEMINI_API_KEY = 'secret-key';
@@ -39,5 +40,6 @@ test('any chaos mix can really be applied', async () => {
     const files = {}, ids = chaosPick(); assert.equal(ids.length, 3);
     for (const b of ids.map(findBug)) files[b.file] = breakCode(b, files[b.file] ?? await readFile(path.join(SHOP, b.file), 'utf8'));
   }
-  assert.equal(bugs.length, 12);
+  assert.equal(bugs.length, 18);
+  assert.deepEqual(bugs.map((b) => b.probe).sort(), checks.map((c) => c.id).sort()); // every bug has its own check
 });

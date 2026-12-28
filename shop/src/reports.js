@@ -19,3 +19,15 @@ export async function sellerReport({ db }, sellerId) {
     client.release();
   }
 }
+
+// The newest sales, for a seller's own dashboard. Many sellers keep it open, so it is cached for a moment.
+export async function sellerOrders({ db, cache }, sellerId) {
+  const key = `seller-orders:${sellerId}`;
+  const known = await cache.get(key);
+  if (known) return known;
+  const { rows } = await db.query(
+    `SELECT o.id, o.product_id, o.qty, o.total FROM orders o JOIN products p ON p.id = o.product_id
+     WHERE p.seller_id = $1 AND o.status = 'paid' ORDER BY o.id DESC LIMIT 20`, [sellerId]);
+  await cache.set(key, rows, 5);
+  return rows;
+}

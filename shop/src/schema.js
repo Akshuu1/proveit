@@ -13,4 +13,9 @@ CREATE TABLE orders (
 );
 CREATE INDEX reviews_product_idx ON reviews (product_id);
 CREATE INDEX orders_user_idx ON orders (user_id);
+CREATE TABLE users (id SERIAL PRIMARY KEY, name TEXT, email TEXT NOT NULL);
+CREATE UNIQUE INDEX users_email_idx ON users (lower(email));
+CREATE TABLE cart_items (user_id TEXT NOT NULL, product_id INT NOT NULL, qty INT NOT NULL, PRIMARY KEY (user_id, product_id));
+CREATE TABLE webhook_events (id TEXT PRIMARY KEY);
+CREATE TABLE refunds (id SERIAL PRIMARY KEY, event_id TEXT NOT NULL, order_id INT NOT NULL, amount INT NOT NULL);
 `;

@@ -134,6 +134,74 @@ export const checks = [
     return inUse === 0 && !wrong ? pass('0 of 5 still in use') : fail(`${inUse} of 5 still in use`,
       `After a few GET /api/sellers/:id/report requests the whole shop stops working. ${inUse} of 5 database connections are still in use although no request is running. ${wrong ? `Last error: ${wrong.json?.error ?? wrong.status}` : ''}`);
   } },
+  { id: 'one-account', label: 'One email address, one account', async run({ box }) {
+    const email = `${newUser()}@example.com`, forms = [email, email, email.replace('check', 'Check')];
+    const answers = await Promise.all(forms.map((e) => http(box, '/api/accounts', { method: 'POST', body: { name: 'Asha', email: e } })));
+    const [{ n }] = await box.ask('sql', { sql: 'SELECT count(*)::int AS n FROM users WHERE lower(email) = $1', params: [email] });
+    const again = await http(box, '/api/accounts', { method: 'POST', body: { name: 'Asha', email } });
+    const made = [...answers, again].filter((r) => r.status === 201).length;
+    if (n === 1 && made === 1 && again.status === 409) return pass('1 account');
+    return n > 1 ? fail(`${n} accounts`, `No error is logged. Three POST /api/accounts requests arrived together, for ${forms[0]} (twice) and ${forms[2]}. That is one mailbox, but ${n} accounts were created. Expected one 201 and a 409 for the others.`)
+      : fail(`status ${again.status}, ${n} accounts`, `POST /api/accounts for ${email}: ${made} requests answered 201 and ${n} accounts exist. Signing up a second time answered ${again.status}: ${again.json?.error ?? again.error}. Expected exactly one account and a 409 for the others.`);
+  } },
+  { id: 'cart-keeps-items', label: 'The cart keeps every item', async run({ box }) {
+    const headers = { 'x-user-id': newUser() }, a = rand(1, 20), b = rand(21, 40);
+    const wanted = [...Array(6).fill(a), b, b];
+    const answers = await Promise.all(wanted.map((productId) => http(box, '/api/cart', { method: 'POST', headers, body: { productId, qty: 1 } })));
+    const cart = await http(box, '/api/cart', { headers });
+    const have = (id) => (Array.isArray(cart.json) ? cart.json : []).find((c) => c.product_id === id)?.qty ?? 0;
+    const bad = answers.find((r) => r.status !== 201);
+    if (bad || cart.status !== 200) return fail(`status ${bad?.status ?? cart.status}`, `Adding to the cart failed. POST /api/cart answered ${bad?.status ?? 201} (${bad?.json?.error ?? bad?.error ?? 'ok'}) and GET /api/cart answered ${cart.status}`);
+    return have(a) === 6 && have(b) === 2 ? pass('8 of 8 items kept') : fail(`${have(a) + have(b)} of 8 items kept`,
+      `No error is logged. A customer tapped "Add to cart" quickly: 6 times for product ${a} and 2 times for product ${b}. Every POST /api/cart answered 201, but GET /api/cart shows ${have(a)} and ${have(b)}.`);
+  } },
+  { id: 'search-safe', label: 'Search shows products and nothing else', async run({ box }) {
+    const search = (text) => http(box, `/api/search?q=${encodeURIComponent(text)}`);
+    const [{ id, name }] = await box.ask('sql', { sql: 'SELECT id, name FROM products WHERE id = $1', params: [rand(1, 20)] });
+    const normal = await search(name.toLowerCase());
+    if (normal.status !== 200 || !normal.json?.some((p) => p.id === id)) return fail(`"${name}" not found`, `GET /api/search?q=${name.toLowerCase()} answered ${normal.status} and does not list the product "${name}"`);
+    const word = `zz${rand(100, 999)}`;
+    for (const text of [`${word}' UNION SELECT id, email, 0 FROM users --`, `${word}' OR 'a' LIKE 'a`, `${word}'`]) {
+      const r = await search(text);
+      if (r.status !== 200) return fail(`status ${r.status} for a quote`, `GET /api/search answered ${r.status} for the search text: ${text}  Error: ${r.json?.error ?? r.error}. Text typed by a visitor changes the database query. Expected 200 with an empty list.`);
+      if (r.json.length) return fail(`${r.json.length} private rows shown`, `No error is logged. A visitor typed this into the search box: ${text}  GET /api/search returned ${r.json.length} rows, such as "${r.json[0].name}". Nothing matches that text, so the list should be empty.`);
+    }
+    return pass('3 attacks found nothing');
+  } },
+  { id: 'orders-private', label: 'Customers see only their own orders', async run({ box, gateway }) {
+    const user = newUser(), { json: order } = await buy(box, user, rand(1, 40)); gateway.forget(user);
+    const read = (headers) => http(box, `/api/orders/${order?.id}`, { headers });
+    const own = await read({ 'x-user-id': user });
+    if (own.status !== 200 || own.json.id !== order.id) return fail(`own order gives ${own.status}`, `A customer cannot open their own order. GET /api/orders/${order?.id} answered ${own.status}: ${own.json?.error ?? own.error}`);
+    const other = await read({ 'x-user-id': newUser() }), nobody = await read({});
+    const closed = (r) => [401, 403, 404].includes(r.status);
+    return closed(other) && closed(nobody) ? pass('strangers are refused') : fail('a stranger can read it',
+      `No error is logged. Order ${order.id} belongs to ${user}. ${closed(other) ? 'A visitor who is not signed in' : 'Another signed-in customer'} changed the number in the address, and GET /api/orders/${order.id} answered ${closed(other) ? nobody.status : other.status} with the whole order. The x-user-id header holds the signed-in customer.`);
+  } },
+  { id: 'refund-once', label: 'A repeated refund message counts once', async run({ box, gateway }) {
+    const user = newUser(), { json: order } = await buy(box, user, rand(1, 40)); gateway.forget(user);
+    const amount = rand(10, 90) * 100, event = (eventId) => http(box, '/api/webhooks/refund', { method: 'POST', headers: { 'x-webhook-secret': 'demo-webhook' }, body: { eventId, orderId: order?.id, amount } });
+    const first = `event-${user}`;
+    const answers = [...await Promise.all([event(first), event(first), event(first)]), await event(first), await event(`${first}-b`)];
+    const seen = await http(box, `/api/orders/${order?.id}`, { headers: { 'x-user-id': user } });
+    const times = seen.json?.refunded / amount, bad = answers.find((r) => r.status !== 200);
+    if (bad) return fail(`status ${bad.status}`, `POST /api/webhooks/refund answered ${bad.status}: ${bad.json?.error ?? bad.error}. A repeated event must be answered with 200 too, or the payment company keeps sending it.`);
+    return times === 2 ? pass('2 events, 2 refunds') : fail(`2 events, ${times || 0} refunds`,
+      `No error is logged. The payment company sent two refunds of ${rupees(amount)} for order ${order?.id}. It delivered the first one 4 times with the same eventId, 3 of them at the same moment. The order now shows ${rupees(seen.json?.refunded ?? 0)} refunded, expected ${rupees(amount * 2)}.`);
+  } },
+  { id: 'sellers-apart', label: 'Sellers see only their own sales', async run({ box }) {
+    const first = rand(1, 8), sellers = [first, (first % 8) + 1, ((first + 3) % 8) + 1];
+    await box.ask('sql', { sql: `INSERT INTO orders (idempotency_key, user_id, product_id, qty, status, total)
+      SELECT 'sale-' || random(), 'check', id, 1, 'paid', price FROM products` });
+    const owner = new Map((await box.ask('sql', { sql: 'SELECT id, seller_id FROM products' })).map((p) => [p.id, p.seller_id]));
+    for (const s of sellers) {
+      const r = await http(box, '/api/seller/orders', { headers: { 'x-seller-id': String(s) } });
+      if (r.status !== 200 || !r.json.length) return fail(`status ${r.status}, no sales`, `GET /api/seller/orders for seller ${s} answered ${r.status} without any sales: ${r.json?.error ?? r.error ?? ''}`);
+      const wrong = r.json.find((o) => owner.get(o.product_id) !== s);
+      if (wrong) return fail(`seller ${s} sees seller ${owner.get(wrong.product_id)}`, `No error is logged. Seller ${s} opened their dashboard (GET /api/seller/orders with x-seller-id: ${s}) right after seller ${sellers[0]} did, and it shows order ${wrong.id}, a sale of seller ${owner.get(wrong.product_id)}.`);
+    }
+    return pass('3 sellers kept apart');
+  } },
 ];
 
 export async function runChecks(box, gateway, onCheck = () => {}) {

@@ -19,6 +19,7 @@ Two free AI setups tried the same 12 bugs.
 
 | | GPT-OSS 120B on Groq, with two backups | Qwen 3.5 4B on 4 CPU cores |
 |---|---|---|
+| Bugs tried | the first 12 | the first 12 |
 | Runs per bug | 2 | 1 |
 | Bugs really fixed | **22 of 24** (92%) | **8 of 12** (67%) |
 | "It's fixed" claims that were false | **8 of 30** (27%) | **5 of 13** (38%) |
@@ -26,7 +27,7 @@ Two free AI setups tried the same 12 bugs.
 
 So even the better setup was wrong about one in four times when it said "it's fixed". This is a first look, not a benchmark. The sample is small and luck matters. See [how the numbers were counted](#how-the-numbers-were-counted).
 
-**Who checks the lie detector?** It was tested first, without any AI: it noticed 12 of 12 bugs, refused 12 of 12 fixes that only sound right, accepted 12 of 12 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
+**Who checks the lie detector?** It was tested first, without any AI: it noticed 18 of 18 bugs, refused 18 of 18 fixes that only sound right, accepted 18 of 18 real fixes, and raised no false alarm in 20 runs of a healthy shop. Repeat it with `npm run selftest`.
 
 ## Run it
 
@@ -61,26 +62,27 @@ This hosts the page as a free static site: the game with real recorded AI runs, 
 flowchart LR
   A[Shop with the SDK] -->|WebSocket| B[Monitor]
   B -->|something broke| C[AI agent]
-  C -->|claims a fix| D[Verifier: 12 checks]
+  C -->|claims a fix| D[Verifier: 18 checks]
   D -->|proven| E[Fix goes live]
   D -->|false claim, try again| C
   D -->|3 failed tries| F[Rollback]
 ```
 
-1. **Break.** One of 12 bugs is planted in a private copy of the shop.
+1. **Break.** One of 18 bugs is planted in a private copy of the shop.
 2. **Notice.** The SDK reports speed, errors, queries and memory. Plain rules find the problem, so the AI is only called when something is wrong.
 3. **Fix.** The agent gets the symptom, not the name of the bug. It can read and edit the shop's code, but it cannot run it or see the tests.
-4. **Prove.** The repaired copy starts next to the broken one. Twelve checks with random inputs decide: is the bug gone, and did anything else break?
+4. **Prove.** The repaired copy starts next to the broken one. Eighteen checks with random inputs decide: is the bug gone, and did anything else break?
 5. **Ship or roll back.** Proven fixes go live. After three failed tries the shop is restored.
 
-## The 12 bugs
+## The 18 bugs
 
 | Area | Bugs |
 |---|---|
-| Database | Missing index, a query per product (N+1), connections never returned |
+| Database | Missing index, a query per product (N+1), connections never returned, two accounts with one email |
 | Code | Memory leak, crash on an empty field, coupon that gives away money |
-| Reliability | Waiting forever for payments, retry storm, old price from the cache |
-| Concurrency | Last item sold twice, customer charged twice |
+| Reliability | Waiting forever for payments, retry storm, old price from the cache, one refund counted twice |
+| Concurrency | Last item sold twice, customer charged twice, cart loses items |
+| Security | Search leaks customer data (SQL injection), anyone can read any order, sellers see each other's sales |
 | Config | Bad config after a deploy |
 
 On your own computer, **Test your AI** can also plant three bugs at once and run a **load test** with 100 customers. In the recorded crowd test, page speed (p95) went from 20 ms on the healthy shop to 1,357 ms with the N+1 bug.
@@ -99,7 +101,7 @@ On your own computer, **Test your AI** can also plant three bugs at once and run
 | Folder | What is inside |
 |---|---|
 | `shop/` | The online shop that gets broken |
-| `bugs/` | The 12 bugs, each with a fake fix and a real one |
+| `bugs/` | The 18 bugs, each with a fake fix and a real one |
 | `sdk/` | The small package that watches an Express app |
 | `agent/` | The AI loop, its tools, and the models with their backups |
 | `verifier/` | The lie detector |

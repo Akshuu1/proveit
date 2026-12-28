@@ -16,6 +16,12 @@ export async function listProducts({ db }) {
   return rows.map((p) => ({ ...p, priceText: formatINR(p.price) }));
 }
 
+export async function searchProducts({ db }, text) {
+  const { rows } = await db.query(
+    'SELECT id, name, price FROM products WHERE name ILIKE $1 ORDER BY id LIMIT 20', [`%${text}%`]);
+  return rows;
+}
+
 export async function getProduct({ db, cache }, id) {
   const key = `product:${id}`;
   let product = await cache.get(key);
