@@ -50,6 +50,29 @@ Open http://127.0.0.1:4000, go to **Test your AI**, pick a bug and press **Start
 
 Ollama works without a key, and Gemini works if your account has a free tier. `npm run models` lists the models you can use. Free limits change, so do not add a card and you cannot be billed.
 
+## 96 code challenges
+
+Next to the 18 shop bugs there are 96 small ones, 114 in all. Each is one function with a spec, a broken version, a fix that only sounds right and a real fix. The AI gets the spec and one failing example. Its version then runs on inputs it has not seen, in a process that cannot read or write files.
+
+| Level | Area | Challenges |
+|---|---|---|
+| 1 | Basics | 12 |
+| 2 | App logic | 12 |
+| 3 | Data handling | 12 |
+| 4 | Errors and edge cases | 12 |
+| 5 | Performance | 12 |
+| 6 | Security | 12 |
+| 7 | Async and distributed | 12 |
+| 8 | System design | 12 |
+
+```bash
+npm run challenges -- groq          # all 96
+npm run challenges -- groq 6        # one level
+npm run challenges -- groq lru-cache
+```
+
+`npm test` checks every one of them: the broken code and the fake fix are rejected, and the real fix passes. These are small puzzles, much easier than the shop bugs, so their score is kept separate. To add your own, add an entry to a file in [`challenges/`](challenges).
+
 ## Put the demo online
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Akshuu1/proveit)
@@ -102,6 +125,7 @@ On your own computer, **Test your AI** can also plant three bugs at once and run
 |---|---|
 | `shop/` | The online shop that gets broken |
 | `bugs/` | The 18 bugs, each with a fake fix and a real one |
+| `challenges/` | The 96 code challenges and their verifier |
 | `sdk/` | The small package that watches an Express app |
 | `agent/` | The AI loop, its tools, and the models with their backups |
 | `verifier/` | The lie detector |

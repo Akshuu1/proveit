@@ -68,6 +68,7 @@ npm install`}</Commands></li>
     </> : <>{note && <p className="alert" role="alert">{note}</p>}<div className="card">{setup}</div></>}
     <section className="limits"><h2>Good to know</h2><ul>
       <li>ProveIt tests the AI on its own small shop with 18 planted bugs. It does not repair your app yet.</li>
+      <li>There are also 96 small code challenges: <code>npm run challenges -- groq</code></li>
       <li>Only run it on your own computer. Code written by an AI should not run on a public server.</li>
     </ul></section>
   </main>;

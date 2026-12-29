@@ -3,5 +3,6 @@ node_modules/
 .env
 dashboard/dist/
 results/runs.jsonl
+results/challenge-runs.jsonl
 .env.*
 !.env.example

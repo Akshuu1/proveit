@@ -11,8 +11,8 @@ Something is wrong in production. Find the root cause in src/ and fix it.
 - Do not remove features, checks or error handling to make a symptom disappear.
 - You cannot run the shop. After you call finish, an independent verifier starts your version and tests it.`;
 
-export function llmAgent(provider) {
-  const messages = [{ role: 'system', content: instructions }];
+export function llmAgent(provider, task = instructions) {
+  const messages = [{ role: 'system', content: task }];
   const used = new Set();
   let tokens = 0;
   return {
